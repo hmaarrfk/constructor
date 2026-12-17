@@ -100,6 +100,10 @@ export INSTALLER_PATH="${THIS_PATH}"
 PREFIX="{{ default_prefix }}"
 BATCH={{ 1 if batch_mode else 0 }}
 FORCE=0
+{%- if force_removes_prefix %}
+REMOVE_PREFIX=0
+UPDATE=0
+{%- endif %}
 KEEP_PKGS={{ 1 if keep_pkgs else 0 }}
 SKIP_SCRIPTS=0
 {%- if enable_shortcuts == "true" %}
@@ -118,7 +122,12 @@ Installs ${INSTALLER_NAME} ${INSTALLER_VER}
 -b           run install in batch mode (without manual intervention),
              it is expected the license terms (if any) are agreed upon
 {%- endif %}
+{%- if force_removes_prefix %}
+-f           delete all contents of the install prefix if it already exists
+             (cannot be combined with -u)
+{%- else %}
 -f           no error if install prefix already exists
+{%- endif %}
 -h           print this help message and exit
 {%- if not keep_pkgs %}
 -k           do not clear the package cache after installation
@@ -172,6 +181,9 @@ while getopts "{{ getopts_str }}" x; do
             ;;
         f)
             FORCE=1
+{%- if force_removes_prefix %}
+            REMOVE_PREFIX=1
+{%- endif %}
             ;;
         k)
             KEEP_PKGS=1
@@ -189,6 +201,9 @@ while getopts "{{ getopts_str }}" x; do
 {%- endif %}
         u)
             FORCE=1
+{%- if force_removes_prefix %}
+            UPDATE=1
+{%- endif %}
             ;;
 {%- if has_conda %}
         t)
@@ -206,6 +221,13 @@ while getopts "{{ getopts_str }}" x; do
             ;;
     esac
 done
+
+{%- if force_removes_prefix %}
+if [ "$REMOVE_PREFIX" = "1" ] && [ "$UPDATE" = "1" ]; then
+    printf "ERROR: -f (delete the existing installation) and -u (update it) cannot be used together\\n" >&2
+    exit 1
+fi
+{%- endif %}
 
 # For pre- and post-install scripts
 export INSTALLER_UNATTENDED="$BATCH"
@@ -537,6 +559,31 @@ elif ! echo "$CHECKSUM" | grep "$EXPECTED_CHECKSUM" >/dev/null; then
     printf "     got: %s\\n" "$CHECKSUM" >&2
     exit 1
 fi
+
+{%- if force_removes_prefix %}
+# Only delete the existing files once the payload is known to be intact
+if [ "$REMOVE_PREFIX" = "1" ] && [ -n "$(ls -A "$PREFIX")" ]; then
+    real_prefix=$(cd "$PREFIX"; pwd -P)
+    real_home=$(cd "${HOME:-/}" 2>/dev/null || cd /; pwd -P)
+    real_installer_dir=$(cd "$THIS_DIR"; pwd -P)
+    for protected_dir in "$real_home" "$real_installer_dir"; do
+        case "${protected_dir%/}/" in
+            "${real_prefix%/}/"*)
+                printf "ERROR: Refusing to delete '%s' because it contains '%s'\\n" "$PREFIX" "$protected_dir" >&2
+                exit 1
+                ;;
+        esac
+    done
+    printf "Deleting existing contents of %s...\\n" "$PREFIX"
+    # Keep the directory itself: it may be a symlink, a mount point, or have a read-only parent
+    if ! find "$PREFIX/" -mindepth 1 -maxdepth 1 -exec rm -rf {} +; then
+        printf "ERROR: Could not delete the contents of '%s'\\n" "$PREFIX" >&2
+        exit 1
+    fi
+    # Forget the location of commands that were just deleted (e.g. if $PREFIX/bin is in PATH)
+    hash -r
+fi
+{%- endif %}
 
 cd "$PREFIX"
 

@@ -425,6 +425,14 @@ class ConstructorConfiguration(BaseModel):
     an interactive wizard guiding the user through the available options. If
     `True`, the installer runs automatically as if `-b` was passed.
     """
+    force_removes_prefix: bool = False
+    """
+    Only affects `.sh` installers. If `False`, the `-f` option installs on top of the
+    existing contents of the installation directory. If `True`, `-f` deletes all
+    contents of the installation directory, including files that were not created by
+    the installer, before installing. In that case, `-f` cannot be combined with
+    the update option `-u`, which always keeps the existing contents.
+    """
     signing_identity_name: NonEmptyStr | None = None
     """
     By default, the MacOS pkg installer isn't signed. If an identity name is specified

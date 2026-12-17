@@ -84,6 +84,7 @@ def test_osxpkg_scripts_shellcheck(arch, check_path_spaces, script):
 @pytest.mark.parametrize("direct_execute_pre_install", [True])
 @pytest.mark.parametrize("batch_mode", [True])
 @pytest.mark.parametrize("keep_pkgs", [True])
+@pytest.mark.parametrize("force_removes_prefix", [False, True])
 @pytest.mark.parametrize("has_conda", [False, True])
 @pytest.mark.parametrize("has_license", [True])
 @pytest.mark.parametrize("initialize_conda", [True, "classic", "condabin", False])
@@ -106,6 +107,7 @@ def test_template_shellcheck(
     has_license,
     has_conda,
     keep_pkgs,
+    force_removes_prefix,
     batch_mode,
     direct_execute_pre_install,
     direct_execute_post_install,
@@ -123,6 +125,7 @@ def test_template_shellcheck(
             "osx": osx,
             "batch_mode": batch_mode,
             "keep_pkgs": keep_pkgs,
+            "force_removes_prefix": force_removes_prefix,
             "has_conda": has_conda,
             "x86": arch == "x86",
             "x86_64": arch == "x86_64",

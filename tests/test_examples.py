@@ -1462,6 +1462,70 @@ def test_register_envs(tmp_path, request, installer_type):
     assert str(install_dir) not in environments_txt
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Unix only")
+@pytest.mark.parametrize("force_removes_prefix", (True, False))
+def test_force_removes_prefix(tmp_path, monkeypatch, request, force_removes_prefix):
+    input_path = tmp_path / "input"
+    shutil.copytree(_example_path("register_envs"), input_path)
+    with open(input_path / "construct.yaml", "a") as f:
+        f.write(f"force_removes_prefix: {str(force_removes_prefix).lower()}\n")
+    installer, install_dir = create_single_installer(input_path, tmp_path, InstallerTypes.SH)
+
+    def install(*options, installer=installer):
+        return _run_installer(
+            input_path,
+            installer,
+            install_dir,
+            request=request,
+            check_subprocess=False,
+            options=list(options),
+        )
+
+    # Install through a symlink, which must survive the deletion
+    target_dir = tmp_path / "target"
+    target_dir.mkdir()
+    install_dir.symlink_to(target_dir)
+    user_file = target_dir / ".user_dir" / "file.txt"
+    user_file.parent.mkdir()
+    user_file.touch()
+
+    process = install("-u")
+    assert process.returncode == 0, process.stderr
+    assert user_file.exists()
+
+    process = install("-f", "-u")
+    assert (process.returncode == 0) is not force_removes_prefix, process.stderr
+    assert user_file.exists()
+
+    if force_removes_prefix:
+        assert "cannot be used together" in process.stderr
+
+        corrupt_installer = tmp_path / "corrupt.sh"
+        corrupt_installer.write_bytes(installer.read_bytes()[:-1] + b"x")
+        with pytest.raises(AssertionError, match="Checksum mismatch"):
+            install("-f", installer=corrupt_installer)
+        assert user_file.exists()
+
+        nested_installer = shutil.copy(installer, user_file.parent)
+        process = install("-f", installer=Path(nested_installer))
+        assert process.returncode != 0
+        assert "Refusing to delete" in process.stderr
+        assert user_file.exists()
+
+        with monkeypatch.context() as m:
+            m.setenv("HOME", str(user_file.parent))
+            process = install("-f")
+        assert process.returncode != 0
+        assert "Refusing to delete" in process.stderr
+        assert user_file.exists()
+
+    process = install("-f")
+    assert process.returncode == 0, process.stderr
+    assert user_file.exists() is not force_removes_prefix
+    assert install_dir.is_symlink()
+    _execute([install_dir / "bin" / "python", "-c", "import ssl"])
+
+
 @pytest.mark.skipif(sys.platform != "darwin", reason="macOS only")
 @pytest.mark.parametrize("domains", ({}, {"enable_anywhere": "false", "enable_localSystem": True}))
 def test_pkg_distribution_domains(tmp_path, domains):

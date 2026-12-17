@@ -812,6 +812,12 @@
       "title": "Extra Files",
       "type": "array"
     },
+    "force_removes_prefix": {
+      "default": false,
+      "description": "Only affects `.sh` installers. If `False`, the `-f` option installs on top of the existing contents of the installation directory. If `True`, `-f` deletes all contents of the installation directory, including files that were not created by the installer, before installing. In that case, `-f` cannot be combined with the update option `-u`, which always keeps the existing contents.",
+      "title": "Force Removes Prefix",
+      "type": "boolean"
+    },
     "freeze_base": {
       "anyOf": [
         {

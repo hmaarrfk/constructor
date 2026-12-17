@@ -14,7 +14,9 @@ We have the following CLI options available for MacOS and Linux:
 
 - `-h` (help): display the installer help message and exit.
 - `-b` (batch): run the installer in batch mode without user intervention.
-- `-f` (force): ignores existing installations and overwrites them.
+- `-f` (force): ignores existing installations and overwrites them. If the installer was built with
+  [`force_removes_prefix: true`](construct-yaml.md#force_removes_prefix), all contents of the installation directory
+  are deleted first, and `-f` cannot be combined with `-u`.
 - `-i` (interactive): run in interactive mode (default).
 - `-k` (keep): do not delete the `pkgs/` cache after installation.
 - `-p PREFIX` (path): installs to the given path.
